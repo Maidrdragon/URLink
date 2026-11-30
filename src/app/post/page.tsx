@@ -214,11 +214,10 @@ export default function PostPage() {
             >
               <option value="動画">動画</option>
               <option value="ショート">ショート</option>
-              <option value="配信予定">配信予定</option>
-              <option value="配信中">配信中</option>
-              <option value="アーカイブ">アーカイブ</option>
+              <option value="配信">配信</option>
               <option value="クリップ">クリップ</option>
-              <option value="ニュース">ニュース</option>
+              <option value="記事">記事</option>
+              <option value="その他">その他</option>
             </select>
           </div>
 
