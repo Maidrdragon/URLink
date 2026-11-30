@@ -1,11 +1,24 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createPlaylist } from "../src/lib/playlists";
+import {
+  createPlaylist,
+  getPlaylists,
+  type Playlist,
+} from "../src/lib/playlists";
+
+const categories = [
+  "動画",
+  "ショート",
+  "配信",
+  "クリップ",
+  "記事",
+  "その他",
+];
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -13,6 +26,30 @@ export default function Sidebar() {
   const [showCreate, setShowCreate] = useState(false);
   const [playlistName, setPlaylistName] = useState("");
   const [creating, setCreating] = useState(false);
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+
+  async function loadPlaylists() {
+    try {
+      const data = await getPlaylists();
+      setPlaylists(data);
+    } catch (error) {
+      console.error("マイリスト取得エラー:", error);
+    }
+  }
+
+  useEffect(() => {
+    void loadPlaylists();
+
+    const handleUpdate = () => {
+      void loadPlaylists();
+    };
+
+    window.addEventListener("playlists-updated", handleUpdate);
+
+    return () => {
+      window.removeEventListener("playlists-updated", handleUpdate);
+    };
+  }, []);
 
   async function handleCreatePlaylist() {
     const name = playlistName.trim();
@@ -26,6 +63,7 @@ export default function Sidebar() {
 
     try {
       setCreating(true);
+
       await createPlaylist(name);
 
       window.dispatchEvent(new Event("playlists-updated"));
@@ -47,43 +85,97 @@ export default function Sidebar() {
     }
   }
 
+  const linkStyle =
+    "block px-4 py-2 text-base font-semibold text-[#DDDDDD] transition hover:text-white";
+
+  const activeStyle = "text-white";
+
   return (
     <>
-      <nav className="mb-6 space-y-2 font-sans">
-        <Link
-          href="/"
-          className={`block px-4 py-3 text-base font-semibold transition ${
-            pathname === "/"
-              ? "text-white"
-              : "text-[#DDDDDD] hover:text-white"
-          }`}
-        >
-          ホーム
-        </Link>
+      <nav className="mb-6 space-y-1 font-sans">
 
-        <Link
-          href="/mypage"
-          className={`block px-4 py-3 text-base font-semibold transition ${
-            pathname === "/mypage"
-              ? "text-white"
-              : "text-[#DDDDDD] hover:text-white"
-          }`}
-        >
-          マイページ
-        </Link>
+        {/* 基本メニュー */}
+        <div className="space-y-1">
+          <Link
+            href="/"
+            className={`${linkStyle} ${
+              pathname === "/" ? activeStyle : ""
+            }`}
+          >
+            ホーム
+          </Link>
 
-        <button
-          type="button"
-          onClick={() => {
-            setPlaylistName("");
-            setShowCreate(true);
-          }}
-          className="block w-full px-4 py-3 text-left text-base font-semibold text-[#DDDDDD] transition hover:text-white"
-        >
-          ＋ プレイリスト追加
-        </button>
+          <Link
+            href="/mypage"
+            className={`${linkStyle} ${
+              pathname === "/mypage" ? activeStyle : ""
+            }`}
+          >
+            マイページ
+          </Link>
+
+          <Link
+            href="/post"
+            className={linkStyle}
+          >
+            ＋ 投稿する
+          </Link>
+        </div>
+
+        <div className="my-4 border-t border-[#666666]" />
+
+        {/* カテゴリー */}
+        <div className="space-y-1">
+          {categories.map((category) => (
+            <Link
+              key={category}
+              href={`/?category=${encodeURIComponent(category)}`}
+              className={linkStyle}
+            >
+              {category}
+            </Link>
+          ))}
+        </div>
+
+        <div className="my-4 border-t border-[#666666]" />
+
+        {/* マイリスト */}
+        <div className="space-y-1">
+          <p className="px-4 py-2 text-sm font-bold text-[#AAAAAA]">
+            マイリスト
+          </p>
+
+          <Link
+            href="/?playlist=all"
+            className={linkStyle}
+          >
+            すべて
+          </Link>
+
+          {playlists.map((playlist) => (
+            <Link
+              key={playlist.id}
+              href={`/?playlist=${encodeURIComponent(playlist.id)}`}
+              className={linkStyle}
+            >
+              {playlist.name}
+            </Link>
+          ))}
+
+          <button
+            type="button"
+            onClick={() => {
+              setPlaylistName("");
+              setShowCreate(true);
+            }}
+            className={`${linkStyle} w-full text-left`}
+          >
+            ＋ マイリストを追加
+          </button>
+        </div>
       </nav>
 
+      {/* マイリスト作成画面 */}
       {showCreate &&
         typeof document !== "undefined" &&
         createPortal(
@@ -98,14 +190,14 @@ export default function Sidebar() {
               onClick={(event) => event.stopPropagation()}
             >
               <h2 className="mb-5 text-xl font-extrabold text-[#EEEEEE]">
-                プレイリストを追加
+                マイリストを追加
               </h2>
 
               <label
                 htmlFor="sidebar-playlist-name"
                 className="mb-2 block text-sm font-bold text-[#DDDDDD]"
               >
-                プレイリスト名
+                マイリスト名
               </label>
 
               <input

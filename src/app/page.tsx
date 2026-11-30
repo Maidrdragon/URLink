@@ -1,7 +1,8 @@
-//bg-#424242透明化解除のため削除rounded-2xl border border-#555555四角枠を削除
+
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "../lib/supabase/client";
 import type { SortOrder } from "../../components/Header";
 import Sidebar from "../../components/Sidebar";
@@ -122,12 +123,31 @@ function formatMonthLabel(monthKey: string): string {
   return `${year}年${Number(month)}月`;
 }
 
+// カテゴリー名を表示用に変換
+function getCategoryLabel(category: string): string {
+  const labels: Record<string, string> = {
+    all: "すべての投稿",
+    動画: "動画",
+    ショート: "ショート",
+    配信: "配信",
+    クリップ: "クリップ",
+    記事: "記事",
+    その他: "その他",
+  };
+
+  return labels[category] ?? category;
+}
+
 export default function Home() {
+  const searchParams = useSearchParams();
+
+  const selectedPlaylistId = searchParams.get("playlist") ?? "all";
+  const selectedCategory = searchParams.get("category") ?? "all";
+
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [avatarUrls, setAvatarUrls] = useState<Record<string, string>>({});
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
-  const [selectedPlaylistId, setSelectedPlaylistId] = useState("all");
   const [playlistPostIds, setPlaylistPostIds] = useState<string[]>([]);
   const [searchWord, setSearchWord] = useState("");
   const [searchKeywords, setSearchKeywords] = useState<string[]>([]);
@@ -257,13 +277,13 @@ export default function Home() {
     };
   }, [loadPosts]);
 
-  // プレイリストを読み込む
+  // マイリストを読み込む
   useEffect(() => {
     const load = async () => {
       try {
         setPlaylists(await getPlaylists());
       } catch (cause) {
-        console.error("プレイリスト読み込みエラー:", cause);
+        console.error("マイリスト読み込みエラー:", cause);
       }
     };
 
@@ -276,7 +296,7 @@ export default function Home() {
     };
   }, []);
 
-  // 選択したプレイリストの投稿を取得
+  // 選択したマイリストの投稿を取得
   useEffect(() => {
     let active = true;
 
@@ -292,7 +312,10 @@ export default function Home() {
         }
       })
       .catch((cause) => {
-        console.error("プレイリスト内の投稿取得エラー:", cause);
+        console.error("マイリスト内の投稿取得エラー:", cause);
+        if (active) {
+          setPlaylistPostIds([]);
+        }
       });
 
     return () => {
@@ -309,9 +332,20 @@ export default function Home() {
     return months.sort((a, b) => b.localeCompare(a));
   }, [posts]);
 
-  // 検索・年月・プレイリストを反映
+  // カテゴリー・検索・年月・マイリストを反映
   const visiblePosts = useMemo(() => {
+    const knownCategories = [
+      "動画",
+      "ショート",
+      "配信予定",
+      "配信中",
+      "アーカイブ",
+      "クリップ",
+      "ニュース",
+    ];
+
     const filtered = posts.filter((post) => {
+      // マイリストによる絞り込み
       if (
         selectedPlaylistId !== "all" &&
         !playlistPostIds.includes(post.id)
@@ -319,6 +353,29 @@ export default function Home() {
         return false;
       }
 
+      // カテゴリーによる絞り込み
+      if (selectedCategory === "配信") {
+        if (
+          !["配信予定", "配信中", "アーカイブ"].includes(post.category)
+        ) {
+          return false;
+        }
+      } else if (selectedCategory === "記事") {
+        if (post.category !== "ニュース") {
+          return false;
+        }
+      } else if (selectedCategory === "その他") {
+        if (knownCategories.includes(post.category)) {
+          return false;
+        }
+      } else if (
+        selectedCategory !== "all" &&
+        post.category !== selectedCategory
+      ) {
+        return false;
+      }
+
+      // 投稿日による絞り込み
       if (
         selectedMonth !== "all" &&
         getMonthKey(post.createdAt) !== selectedMonth
@@ -326,6 +383,7 @@ export default function Home() {
         return false;
       }
 
+      // キーワード検索
       if (!searchKeywords.length) {
         return true;
       }
@@ -372,6 +430,7 @@ export default function Home() {
     posts,
     playlistPostIds,
     selectedPlaylistId,
+    selectedCategory,
     searchKeywords,
     selectedOrder,
     selectedMonth,
@@ -414,6 +473,16 @@ export default function Home() {
     }
   }
 
+  // 表示する見出し
+  const pageTitle = searchWord
+    ? `「${searchWord}」の投稿検索結果`
+    : selectedPlaylistId !== "all"
+      ? playlists.find((item) => item.id === selectedPlaylistId)?.name ??
+        "マイリスト"
+      : selectedCategory !== "all"
+        ? `${getCategoryLabel(selectedCategory)}の投稿`
+        : "新着投稿";
+
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#303030] text-white">
       {/* 背景ロゴ */}
@@ -431,49 +500,8 @@ export default function Home() {
       <div className="relative z-10 mx-auto flex max-w-[1700px] flex-col gap-6 px-6 py-8 sm:flex-row">
         {/* 左側サイドバー */}
         <aside className="w-full flex-shrink-0 sm:w-60">
-          <div className=" p-4 shadow-sm sm:sticky sm:top-6">
-            
+          <div className="sm:sticky sm:top-6">
             <Sidebar />
-
-            <h2 className="mb-4 text-lg font-extrabold text-white">
-              マイリスト
-            </h2>
-
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={() => setSelectedPlaylistId("all")}
-                className={`w-full rounded-xl px-4 py-3 text-left font-extrabold transition ${
-                  selectedPlaylistId === "all"
-                    ? "bg-[#505050] text-white"
-                    : "text-[#DDDDDD] hover:bg-[#505050] hover:text-white"
-                }`}
-              >
-                すべて
-              </button>
-
-              {playlists.map((playlist) => (
-                <button
-                  key={playlist.id}
-                  type="button"
-                  onClick={() => setSelectedPlaylistId(playlist.id)}
-                  className={`w-full rounded-xl px-4 py-3 text-left font-bold transition ${
-                    selectedPlaylistId === playlist.id
-                      ? "bg-[#505050] text-white"
-                      : "text-[#DDDDDD] hover:bg-[#505050] hover:text-white"
-                  }`}
-                >
-                  {playlist.name}
-                </button>
-              ))}
-            </div>
-
-            <a
-              href="/post"
-              className="mt-5 block rounded-xl border border-[#666666] px-4 py-3 text-center font-extrabold text-white transition hover:bg-[#505050]"
-            >
-              ＋ 投稿する
-            </a>
           </div>
         </aside>
 
@@ -482,9 +510,7 @@ export default function Home() {
           <section className="mb-10">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
               <h1 className="text-2xl font-extrabold text-white">
-                {searchWord
-                  ? `「${searchWord}」の投稿検索結果`
-                  : "新着投稿"}
+                {pageTitle}
               </h1>
 
               {/* 年月別検索 */}
@@ -528,10 +554,11 @@ export default function Home() {
               URLinkに登録されたURLを、タイトル・タグ・カテゴリーから探せます。
             </p>
 
-            {selectedMonth !== "all" && (
+            {(selectedMonth !== "all" ||
+              selectedCategory !== "all" ||
+              selectedPlaylistId !== "all") && (
               <p className="mb-4 text-sm font-semibold text-[#DDDDDD]">
-                {formatMonthLabel(selectedMonth)}の投稿：
-                {visiblePosts.length}件
+                表示中の投稿：{visiblePosts.length}件
               </p>
             )}
 
@@ -549,7 +576,10 @@ export default function Home() {
 
             {!loading && !error && visiblePosts.length === 0 && (
               <div className="rounded-2xl border border-[#555555] bg-[#424242] p-10 text-center font-bold text-[#DDDDDD]">
-                {searchWord || selectedMonth !== "all"
+                {searchWord ||
+                selectedMonth !== "all" ||
+                selectedCategory !== "all" ||
+                selectedPlaylistId !== "all"
                   ? "条件に合う投稿が見つかりませんでした。"
                   : "表示できる投稿がありません。URLを投稿してみましょう。"}
               </div>
