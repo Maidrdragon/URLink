@@ -1,7 +1,13 @@
 
 "use client";
 
-import {Suspense,useCallback,useEffect,useMemo,useState,} from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "../lib/supabase/client";
 import type { SortOrder } from "../../components/Header";
@@ -89,13 +95,13 @@ function getService(url: string): "youtube" | "twitch" | "other" {
       return "twitch";
     }
   } catch {
-    // URLが不正な場合は通常のリンクとして扱う
+    // URLが不正な場合
   }
 
   return "other";
 }
 
-// タグを1つずつに分割して整える
+// タグを1つずつに分割
 function parseTags(tag: string): string[] {
   return [
     ...new Set(
@@ -119,7 +125,6 @@ function getMonthKey(timestamp: number): string {
 // 年月キーを表示用に変換
 function formatMonthLabel(monthKey: string): string {
   const [year, month] = monthKey.split("-");
-
   return `${year}年${Number(month)}月`;
 }
 
@@ -149,6 +154,9 @@ function HomeContent() {
   const [avatarUrls, setAvatarUrls] = useState<Record<string, string>>({});
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [playlistPostIds, setPlaylistPostIds] = useState<string[]>([]);
+  const [twitchThumbnails, setTwitchThumbnails] = useState<
+    Record<string, string>
+  >({});
   const [searchWord, setSearchWord] = useState("");
   const [searchKeywords, setSearchKeywords] = useState<string[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<SortOrder>("date");
@@ -202,7 +210,7 @@ function HomeContent() {
     };
   }, []);
 
-  // 別ページから検索してホームに移動した場合の処理
+  // 別ページから検索してホームに移動した場合
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const query = params.get("q");
@@ -277,6 +285,77 @@ function HomeContent() {
     };
   }, [loadPosts]);
 
+  // Twitchのサムネイルを取得
+  useEffect(() => {
+    let active = true;
+
+    const twitchPosts = posts.filter(
+      (post) => getService(post.url) === "twitch"
+    );
+
+    if (twitchPosts.length === 0) {
+      setTwitchThumbnails({});
+      return;
+    }
+
+    async function loadTwitchThumbnails() {
+      const results = await Promise.all(
+        twitchPosts.map(async (post) => {
+          try {
+            const response = await fetch(
+              `/api/twitch-thumbnail?url=${encodeURIComponent(post.url)}`,
+              { cache: "no-store" }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+              console.error(
+                "Twitchサムネイル取得エラー:",
+                post.url,
+                data.error
+              );
+              return [post.id, ""] as const;
+            }
+
+            return [
+              post.id,
+              typeof data.thumbnail === "string"
+                ? data.thumbnail
+                : "",
+            ] as const;
+          } catch (cause) {
+            console.error(
+              "Twitchサムネイル取得失敗:",
+              post.url,
+              cause
+            );
+
+            return [post.id, ""] as const;
+          }
+        })
+      );
+
+      if (active) {
+        const thumbnailMap: Record<string, string> = {};
+
+        results.forEach(([id, thumbnail]) => {
+          if (thumbnail) {
+            thumbnailMap[id] = thumbnail;
+          }
+        });
+
+        setTwitchThumbnails(thumbnailMap);
+      }
+    }
+
+    void loadTwitchThumbnails();
+
+    return () => {
+      active = false;
+    };
+  }, [posts]);
+
   // マイリストを読み込む
   useEffect(() => {
     const load = async () => {
@@ -313,6 +392,7 @@ function HomeContent() {
       })
       .catch((cause) => {
         console.error("マイリスト内の投稿取得エラー:", cause);
+
         if (active) {
           setPlaylistPostIds([]);
         }
@@ -345,7 +425,6 @@ function HomeContent() {
     ];
 
     const filtered = posts.filter((post) => {
-      // マイリストによる絞り込み
       if (
         selectedPlaylistId !== "all" &&
         !playlistPostIds.includes(post.id)
@@ -353,7 +432,6 @@ function HomeContent() {
         return false;
       }
 
-      // カテゴリーによる絞り込み
       if (selectedCategory === "配信") {
         if (
           !["配信予定", "配信中", "アーカイブ"].includes(post.category)
@@ -375,7 +453,6 @@ function HomeContent() {
         return false;
       }
 
-      // 投稿日による絞り込み
       if (
         selectedMonth !== "all" &&
         getMonthKey(post.createdAt) !== selectedMonth
@@ -383,7 +460,6 @@ function HomeContent() {
         return false;
       }
 
-      // キーワード検索
       if (!searchKeywords.length) {
         return true;
       }
@@ -588,8 +664,13 @@ function HomeContent() {
             {/* 投稿カード一覧 */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {visiblePosts.map((post) => {
-                const thumbnail = getYouTubeThumbnail(post.url);
                 const service = getService(post.url);
+
+                const thumbnail =
+                  service === "twitch"
+                    ? twitchThumbnails[post.id] ?? null
+                    : getYouTubeThumbnail(post.url);
+
                 const isOwner = currentUserId === post.userId;
 
                 const favoriteItem =
@@ -705,7 +786,7 @@ function HomeContent() {
                           {post.category}
                         </p>
 
-                        {/* タグを1つずつ表示 */}
+                        {/* タグ */}
                         {post.tag && (
                           <div className="mt-2 flex flex-wrap gap-1">
                             {parseTags(post.tag).map((tag, index) => (
@@ -752,7 +833,7 @@ function HomeContent() {
   );
 }
 
-// useSearchParamsをSuspenseで囲んでビルドエラーを防ぐ
+// useSearchParamsをSuspenseで囲む
 export default function Home() {
   return (
     <Suspense
