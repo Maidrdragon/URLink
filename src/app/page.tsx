@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {Suspense,useCallback,useEffect,useMemo,useState,} from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "../lib/supabase/client";
 import type { SortOrder } from "../../components/Header";
@@ -138,7 +138,7 @@ function getCategoryLabel(category: string): string {
   return labels[category] ?? category;
 }
 
-export default function Home() {
+function HomeContent() {
   const searchParams = useSearchParams();
 
   const selectedPlaylistId = searchParams.get("playlist") ?? "all";
@@ -749,5 +749,20 @@ export default function Home() {
         </main>
       </div>
     </div>
+  );
+}
+
+// useSearchParamsをSuspenseで囲んでビルドエラーを防ぐ
+export default function Home() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#303030] p-10 text-center text-white">
+          読み込み中...
+        </div>
+      }
+    >
+      <HomeContent />
+    </Suspense>
   );
 }
