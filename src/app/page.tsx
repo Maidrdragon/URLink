@@ -431,7 +431,8 @@ export default function Home() {
       <div className="relative z-10 mx-auto flex max-w-[1700px] flex-col gap-6 px-6 py-8 sm:flex-row">
         {/* 左側サイドバー */}
         <aside className="w-full flex-shrink-0 sm:w-60">
-          <div className="rounded-2xl border border-[#555555] bg-[#424242] p-4 shadow-sm sm:sticky sm:top-6">
+          <div className="rounded-2xl border border-[#555555]  p-4 shadow-sm sm:sticky sm:top-6">
+            //bg-[#424242]透明化解除のため削除
             <Sidebar />
 
             <h2 className="mb-4 text-lg font-extrabold text-white">
