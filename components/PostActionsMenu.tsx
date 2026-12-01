@@ -46,14 +46,14 @@ export default function PostActionsMenu({
 
     try {
       await addPostToPlaylist(postId, playlistId);
-      window.alert("プレイリストに追加しました。");
+      window.alert("マイリストに追加しました。");
       setPlaylistOpen(false);
       setOpen(false);
     } catch (error) {
       window.alert(
         error instanceof Error
           ? error.message
-          : "プレイリストに追加できませんでした。"
+          : "マイリストに追加できませんでした。"
       );
     } finally {
       setAdding(false);
@@ -93,21 +93,21 @@ export default function PostActionsMenu({
             </div>
           )}
 
-          {/* プレイリストに追加 */}
+          {/* マイリストに追加 */}
           <button
             type="button"
             onClick={() => setPlaylistOpen((value) => !value)}
             className="w-full rounded-lg px-3 py-3 text-left text-sm font-bold text-[#EEEEEE] transition hover:bg-[#383838]"
           >
-            ＋ プレイリストに追加
+            ＋ マイリストに追加
           </button>
 
-          {/* プレイリスト一覧 */}
+          {/* マイリスト一覧 */}
           {playlistOpen && (
             <div className="max-h-48 overflow-y-auto rounded-lg border border-[#383838] bg-[#181818] p-2">
               {playlists.length === 0 ? (
                 <p className="px-2 py-3 text-xs font-semibold text-[#AAAAAA]">
-                  プレイリストがありません。
+                  マイリストがありません。
                 </p>
               ) : (
                 playlists.map((playlist) => (
