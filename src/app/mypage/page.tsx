@@ -127,7 +127,7 @@ export default function MyPage() {
     try {
       setPlaylists(await getPlaylists());
     } catch (error) {
-      console.error("プレイリストの読み込みに失敗しました:", error);
+      console.error("マイリストの読み込みに失敗しました:", error);
     }
   }, []);
 
@@ -210,7 +210,7 @@ export default function MyPage() {
         }
       })
       .catch((error) => {
-        console.error("プレイリストの投稿取得エラー:", error);
+        console.error("マイリストの投稿取得エラー:", error);
       });
 
     return () => {
@@ -276,7 +276,7 @@ export default function MyPage() {
     const name = newPlaylistName.trim();
 
     if (!name) {
-      setPlaylistError("プレイリスト名を入力してください。");
+      setPlaylistError("マイリスト名を入力してください。");
       return;
     }
 
@@ -293,11 +293,11 @@ export default function MyPage() {
       setShowCreatePlaylist(false);
       setNewPlaylistName("");
     } catch (error) {
-      console.error("プレイリスト作成エラー:", error);
+      console.error("マイリスト作成エラー:", error);
       setPlaylistError(
         error instanceof Error
           ? error.message
-          : "プレイリストを作成できませんでした。"
+          : "マイリストを作成できませんでした。"
       );
     } finally {
       setCreatingPlaylist(false);
@@ -462,7 +462,7 @@ export default function MyPage() {
               onClick={openCreatePlaylist}
               className="rounded-xl border-2 border-dashed border-[#777777] bg-[#424242] px-5 py-3 font-extrabold text-[#DDDDDD] transition hover:border-[#AAAAAA] hover:bg-[#505050]"
             >
-              ＋ プレイリスト作成
+              ＋ マイリスト作成
             </button>
           </div>
 
@@ -564,7 +564,7 @@ export default function MyPage() {
               {playlistPosts.length === 0 ? (
                 <div className="rounded-sm border border-[#555555] bg-[#424242] p-10 text-center shadow-sm">
                   <p className="font-bold text-[#DDDDDD]">
-                    このプレイリストには、まだ投稿がありません。
+                    このマイリストには、まだ投稿がありません。
                   </p>
                   <p className="mt-2 text-sm text-[#BBBBBB]">
                     ホーム画面の投稿メニューから追加できます。
@@ -594,14 +594,14 @@ export default function MyPage() {
         >
           <div className="w-full max-w-md rounded-xl border border-[#666666] bg-[#424242] p-6 shadow-xl">
             <h2 className="mb-5 text-xl font-extrabold text-[#EEEEEE]">
-              プレイリストを作成
+              マイリストを作成
             </h2>
 
             <label
               htmlFor="playlist-name"
               className="mb-2 block text-sm font-bold text-[#DDDDDD]"
             >
-              プレイリスト名
+              マイリスト名
             </label>
 
             <input
