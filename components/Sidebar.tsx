@@ -102,7 +102,7 @@ export default function Sidebar() {
               pathname === "/" ? activeStyle : ""
             }`}
           >
-            ホーム
+            
           </Link>
 
           <Link
